@@ -16,7 +16,6 @@ const TripTypeSelector = ({ onSelectTripType }) => {
           Select the type of trip you'd like to plan
         </p>
       </div>
-
       <div className="grid md:grid-cols-2 gap-6">
         <motion.button
           whileHover={{ scale: 1.02 }}

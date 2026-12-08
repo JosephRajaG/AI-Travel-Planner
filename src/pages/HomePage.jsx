@@ -17,7 +17,6 @@ const HomePage = ({ setItinerary, loading, setLoading }) => {
   const handleSelectTripType = (type) => {
     setTripType(type)
     if (type === 'foreign') {
-      // Skip Indian-specific selections for foreign trips
       setIndianScope(null)
       setSelectedState(null)
     }
@@ -47,7 +46,6 @@ const HomePage = ({ setItinerary, loading, setLoading }) => {
   const handleGenerateTrip = async (formData) => {
     setLoading(true)
     try {
-      // Add trip type context to form data
       const enhancedFormData = {
         ...formData,
         tripType,
@@ -65,8 +63,6 @@ const HomePage = ({ setItinerary, loading, setLoading }) => {
       setLoading(false)
     }
   }
-
-  // Determine which component to show
   const renderCurrentStep = () => {
     if (!tripType) {
       return <TripTypeSelector onSelectTripType={handleSelectTripType} />
@@ -79,8 +75,6 @@ const HomePage = ({ setItinerary, loading, setLoading }) => {
     if (tripType === 'indian' && indianScope === 'state' && !selectedState) {
       return <StateSelector onSelectState={handleSelectState} onBack={handleBack} />
     }
-
-    // Show the trip planner form
     return (
       <TripPlannerForm
         onSubmit={handleGenerateTrip}

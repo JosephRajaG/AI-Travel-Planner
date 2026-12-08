@@ -2,6 +2,8 @@
 node_modules/
 backend/__pycache__/
 backend/.env
+backend/serviceAccountKey.json
+serviceAccountKey.json
 
 # Build outputs
 dist/

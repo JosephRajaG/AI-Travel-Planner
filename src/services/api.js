@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { auth } from '../config/firebase'
 import { getRandomLocations, getRandomRestaurants } from '../data/realLocations'
 
 const API_BASE_URL = '/api'
@@ -8,20 +9,40 @@ const api = axios.create({
   timeout: 60000, // 60 seconds for AI generation
 })
 
+// Attach Firebase ID token automatically when signed in
+api.interceptors.request.use(async (config) => {
+  if (auth?.currentUser) {
+    try {
+      const token = await auth.currentUser.getIdToken()
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`
+      }
+    } catch (err) {
+      console.warn('Could not attach Firebase ID token:', err.message)
+    }
+  }
+  return config
+})
+
+export const verifyBackendAuth = async () => {
+  const response = await api.get('/auth/me')
+  return response.data
+}
+
 export const generateItinerary = async (formData) => {
   try {
     const response = await api.post('/generate-itinerary', formData)
     return response.data
   } catch (error) {
     console.error('API Error:', error)
-    
+
     // Fallback mock data for development
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.log('Using mock data for development')
       return generateMockItinerary(formData)
     }
-    
-    throw new Error(error.response?.data?.message || 'Failed to generate itinerary')
+
+    throw new Error(error.response?.data?.detail || error.response?.data?.message || 'Failed to generate itinerary')
   }
 }
 
@@ -52,16 +73,16 @@ export const getWeather = async (destination) => {
 // Mock data generator for development
 const generateMockItinerary = (formData) => {
   const { destination, days, budget, interests, travelType, tripType, scope, state } = formData
-  
+
   const isIndianTrip = tripType === 'indian'
   const currencySymbol = isIndianTrip ? '₹' : '$'
-  
+
   // Budget multipliers based on trip type
-  const budgetMultipliers = isIndianTrip ? 
-    { low: 0.5, medium: 1, high: 2 } : 
+  const budgetMultipliers = isIndianTrip ?
+    { low: 0.5, medium: 1, high: 2 } :
     { low: 0.7, medium: 1, high: 1.5 }
-  
-  const baseCost = isIndianTrip ? 
+
+  const baseCost = isIndianTrip ?
     (budget === 'low' ? 3000 : budget === 'medium' ? 7000 : 15000) :
     (budget === 'low' ? 70 : budget === 'medium' ? 120 : 200)
 
@@ -72,12 +93,12 @@ const generateMockItinerary = (formData) => {
   const generateDayActivities = (dayNum) => {
     const dayActivities = {}
     const timeSlots = ['morning', 'afternoon', 'evening']
-    
+
     timeSlots.forEach((slot, index) => {
       const locationIndex = (dayNum - 1) * 3 + index
       const location = locations[locationIndex % locations.length]
       const restaurant = restaurants[(dayNum - 1 + index) % restaurants.length]
-      
+
       if (slot === 'evening' && restaurant) {
         // Evening dining
         dayActivities[slot] = [{
@@ -114,7 +135,7 @@ const generateMockItinerary = (formData) => {
         }]
       }
     })
-    
+
     return dayActivities
   }
 
@@ -139,7 +160,7 @@ const generateMockItinerary = (formData) => {
 }
 
 // Helper functions for generating realistic content
-const getLocationDescription = (location, tripType) => {
+const getLocationDescription = (location) => {
   const descriptions = {
     culture: 'Immerse yourself in rich history and architectural marvels',
     nature: 'Experience breathtaking natural beauty and scenic landscapes',
@@ -157,18 +178,18 @@ const getLocationTips = (location, timeSlot, tripType) => {
     afternoon: 'Perfect time for photography with good lighting',
     evening: 'Beautiful during sunset with great ambiance'
   }
-  
-  const tripAdvice = tripType === 'indian' ? 
-    'Carry water and wear comfortable shoes' : 
+
+  const tripAdvice = tripType === 'indian' ?
+    'Carry water and wear comfortable shoes' :
     'Check local customs and dress codes'
-    
+
   return `${timeAdvice[timeSlot]}. ${tripAdvice}.`
 }
 
 const getThemeForDay = (dayNum, interests, tripType, scope, state) => {
   const themes = interests.length > 0 ? interests : ['culture', 'nature', 'food']
   const theme = themes[(dayNum - 1) % themes.length]
-  
+
   if (tripType === 'indian') {
     if (scope === 'state' && state) {
       return `${state} ${theme.charAt(0).toUpperCase() + theme.slice(1)} Experience`
@@ -202,11 +223,11 @@ const generateSummary = (days, travelType, destination, tripType, scope, state, 
   const tripTypeText = tripType === 'indian' ? 'Indian' : 'international'
   const scopeText = scope === 'state' ? `focused ${state}` : scope === 'all_india' ? 'multi-state Indian' : ''
   const budgetText = budget === 'low' ? 'budget-friendly' : budget === 'high' ? 'luxury' : 'moderate'
-  
+
   return `Your ${days}-day ${travelType} ${tripTypeText} ${scopeText} adventure combines ${interests.join(', ')} experiences. This ${budgetText} itinerary offers the perfect balance of must-see attractions and authentic local experiences, tailored to your preferences.`
 }
 
-const getTipsForTrip = (tripType, scope, state, destination) => {
+const getTipsForTrip = (tripType, scope, state) => {
   if (tripType === 'indian') {
     const baseTips = [
       'Carry a valid ID for domestic travel and hotel check-ins',
@@ -214,7 +235,7 @@ const getTipsForTrip = (tripType, scope, state, destination) => {
       'Bargaining is common in local markets',
       'Respect local customs and dress modestly at religious sites'
     ]
-    
+
     if (scope === 'state' && state) {
       baseTips.push(`Best time to visit ${state} varies by season - check local weather`)
       baseTips.push(`Learn a few local phrases in the regional language`)
@@ -222,7 +243,7 @@ const getTipsForTrip = (tripType, scope, state, destination) => {
       baseTips.push('Book train tickets in advance for inter-state travel')
       baseTips.push('Each state has unique cuisine - be adventurous with food')
     }
-    
+
     return baseTips
   } else {
     return [
