@@ -48,3 +48,6 @@ __pycache__/
 env/
 venv/
 .venv/
+
+# Vercel
+.vercel/
