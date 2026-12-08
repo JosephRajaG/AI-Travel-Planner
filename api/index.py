@@ -11,8 +11,8 @@ from main import app as backend_app  # noqa: E402
 class StripApiPrefixMiddleware:
     """Strip `/api` prefix so Vercel `/api/*` requests match `backend/main.py` routes."""
 
-    def __init__(self, asgi_app):
-        self.asgi_app = asgi_app
+    def __init__(self, app):
+        self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") in ("http", "websocket"):
@@ -22,7 +22,7 @@ class StripApiPrefixMiddleware:
             elif path.startswith("/api/"):
                 stripped = path[4:] or "/"
                 scope = {**scope, "path": stripped, "raw_path": stripped.encode("utf-8")}
-        await self.asgi_app(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 backend_app.add_middleware(StripApiPrefixMiddleware)
